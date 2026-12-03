@@ -7,9 +7,11 @@ import BreakSettingsModal from './components/BreakSettingsModal';
 import InputParameterModal from './components/InputParameterModal';
 import UpdatePlanningModal from './components/UpdatePlanningModal';
 import ConfirmModal from './components/ConfirmModal';
+import JalanModal from './components/JalanModal';
 import TappingPanel from './components/TappingPanel';
 import SyncStatusBadge from './components/SyncStatusBadge';
 import { useBoardStore } from './store/boardStore';
+import { openLineStop } from './lib/scheduling';
 import { useBoardSync } from './hooks/useBoardSync';
 
 const TABS = [
@@ -28,6 +30,16 @@ export default function App() {
   const [showUpdatePlanning, setShowUpdatePlanning] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const resetBoard = useBoardStore((s) => s.resetBoard);
+  const lineRunning = useBoardStore((s) => !openLineStop(s.lineStops));
+  const startLineStop = useBoardStore((s) => s.startLineStop);
+  const endLineStop = useBoardStore((s) => s.endLineStop);
+  const [closedStopId, setClosedStopId] = useState<string | null>(null);
+
+  // STOP is one tap so the stop time is exact; the cause is filled in at JALAN.
+  const jalan = () => {
+    const id = endLineStop();
+    if (id) setClosedStopId(id);
+  };
 
   // Reset wipes lots/line stops/furnace overrides for both shifts and can't
   // be undone — confirm before actually clearing the shared board.
@@ -56,6 +68,23 @@ export default function App() {
           ))}
           <div className="ml-auto flex items-center gap-2 px-2 py-1 text-xs">
             <SyncStatusBadge />
+            {lineRunning ? (
+              <button
+                className="px-3 py-0.5 rounded bg-red-700 hover:bg-red-600 font-bold"
+                title="Line berhenti sekarang (line stop berjalan sampai JALAN ditekan)"
+                onClick={startLineStop}
+              >
+                ■ STOP
+              </button>
+            ) : (
+              <button
+                className="px-3 py-0.5 rounded bg-green-700 hover:bg-green-600 font-bold animate-pulse"
+                title="Line jalan lagi, tutup line stop yang sedang berjalan"
+                onClick={jalan}
+              >
+                ▶ JALAN
+              </button>
+            )}
             <button
               className="px-2 py-0.5 rounded bg-cyan-700 hover:bg-cyan-600"
               onClick={() => setShowInputParameter(true)}
@@ -104,6 +133,7 @@ export default function App() {
       {showSettings && <BreakSettingsModal onClose={() => setShowSettings(false)} />}
       {showInputParameter && <InputParameterModal onClose={() => setShowInputParameter(false)} />}
       {showUpdatePlanning && <UpdatePlanningModal onClose={() => setShowUpdatePlanning(false)} />}
+      {closedStopId && <JalanModal stopId={closedStopId} onClose={() => setClosedStopId(null)} />}
       {showResetConfirm && (
         <ConfirmModal
           title="RESET BOARD"

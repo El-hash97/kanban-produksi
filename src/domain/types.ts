@@ -70,7 +70,10 @@ export interface PlanLot {
 export interface LineStop {
   id: string;
   startMin: number;
-  endMin: number;
+  // null = still running (STOP pressed, JALAN not yet): the line is stopped
+  // from startMin until now. Scheduling treats it as ending at the current
+  // minute; Control Flask reads it to freeze flask movement at startMin.
+  endMin: number | null;
   durationMin: number;
   keterangan: string;
   counterMeasure: string;

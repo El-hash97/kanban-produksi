@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useBoardStore } from '../store/boardStore';
 import { toHHmm } from '../lib/time';
+import { useNowMin } from '../hooks/useNowMin';
 import TimeSelect from './TimeSelect';
 import type { InformasiNote, LineStop } from '../domain/types';
 
@@ -14,6 +15,7 @@ export default function LineStopPanel() {
   const informasiLog = useBoardStore((s) => s.informasiLog);
   const updateLineStop = useBoardStore((s) => s.updateLineStop);
   const removeLineStop = useBoardStore((s) => s.removeLineStop);
+  const nowMin = useNowMin(shiftConfig);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editStart, setEditStart] = useState(0);
   const [editEnd, setEditEnd] = useState(0);
@@ -78,6 +80,7 @@ export default function LineStopPanel() {
               );
             }
             const s = row.stop;
+            const running = s.endMin === null;
             return (
               <tr key={s.id} className="border-b border-red-600/20">
                 {editingId === s.id ? (
@@ -106,20 +109,26 @@ export default function LineStopPanel() {
                   </>
                 ) : (
                   <>
-                    <td className="px-2 py-1 tabular-nums">{toHHmm(s.startMin)}–{toHHmm(s.endMin)}</td>
-                    <td className="px-2 py-1">{s.durationMin}'</td>
-                    <td className="px-2 py-1">{s.keterangan}</td>
+                    <td className="px-2 py-1 tabular-nums">
+                      {toHHmm(s.startMin)}–{s.endMin === null ? <span className="text-red-400 font-bold animate-pulse">berlangsung</span> : toHHmm(s.endMin)}
+                    </td>
+                    <td className="px-2 py-1">{running ? Math.max(0, nowMin - s.startMin) : s.durationMin}'</td>
+                    <td className="px-2 py-1">
+                      {s.keterangan || (!running && <span className="text-amber-400 italic">keterangan belum diisi</span>)}
+                    </td>
                     <td className="px-2 py-1 text-center">{s.category ?? 'AV'}</td>
                     <td className="px-2 py-1">{s.counterMeasure ?? ''}</td>
                     <td className="px-2 py-1 text-center">–</td>
                     <td className="px-2 py-1 text-right whitespace-nowrap">
-                      <button
-                        className="text-cyan-400 hover:text-cyan-200 mr-2"
-                        title="Ubah"
-                        onClick={() => startEdit(s.id, s.startMin, s.endMin, s.keterangan)}
-                      >
-                        ✎
-                      </button>
+                      {s.endMin !== null && (
+                        <button
+                          className="text-cyan-400 hover:text-cyan-200 mr-2"
+                          title="Ubah"
+                          onClick={() => startEdit(s.id, s.startMin, s.endMin as number, s.keterangan)}
+                        >
+                          ✎
+                        </button>
+                      )}
                       <button className="text-red-400 hover:text-red-200" onClick={() => removeLineStop(s.id)}>✕</button>
                     </td>
                   </>

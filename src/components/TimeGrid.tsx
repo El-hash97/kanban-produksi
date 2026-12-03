@@ -3,8 +3,9 @@ import {
   type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent,
 } from 'react';
 import { useBoardStore } from '../store/boardStore';
-import { deriveActual, effectiveShift } from '../lib/scheduling';
+import { deriveActual, effectiveShift, stopEndMin } from '../lib/scheduling';
 import { useNowMin } from '../hooks/useNowMin';
+import { useLivePlanLots } from '../hooks/useLivePlanLots';
 import { colSpan, hourRange } from '../lib/grid';
 import { toHHmm } from '../lib/time';
 import { LOT_DURATION_MIN } from '../domain/defaults';
@@ -81,8 +82,8 @@ function LotBoxes({
 }
 
 function Overlays({
-  breaks, lineStops, hour,
-}: { breaks: Break[]; lineStops: LineStop[]; hour: number }) {
+  breaks, lineStops, hour, nowMin,
+}: { breaks: Break[]; lineStops: LineStop[]; hour: number; nowMin: number }) {
   return (
     <>
       {breaks.map((b, i) => {
@@ -99,12 +100,13 @@ function Overlays({
         );
       })}
       {lineStops.map((s) => {
-        const cs = colSpan(s.startMin, s.endMin, hour);
+        const cs = colSpan(s.startMin, stopEndMin(s, nowMin), hour);
         if (!cs) return null;
+        const running = s.endMin === null;
         return (
           <div
             key={s.id}
-            className="flex items-center justify-center text-[9px] text-white bg-red-600/70 border border-red-300 overflow-hidden whitespace-nowrap"
+            className={`flex items-center justify-center text-[9px] text-white bg-red-600/70 border border-red-300 overflow-hidden whitespace-nowrap${running ? ' animate-pulse' : ''}`}
             style={{ gridColumn: `${cs.col} / span ${cs.span}`, gridRow: '1 / span 2' }}
             title={s.keterangan}
           >
@@ -118,7 +120,7 @@ function Overlays({
 
 export default function TimeGrid() {
   const shiftConfig = useBoardStore((s) => s.shiftConfig);
-  const planLots = useBoardStore((s) => s.planLots);
+  const planLots = useLivePlanLots();
   const lineStops = useBoardStore((s) => s.lineStops);
   const products = useBoardStore((s) => s.products);
   const activeDay = useBoardStore((s) => s.activeDay);
@@ -355,6 +357,7 @@ export default function TimeGrid() {
               breaks={effectiveShift(shiftConfig, activeDay).breaks}
               lineStops={lineStops}
               hour={hour}
+              nowMin={nowMin}
             />
             {moveState && (() => {
               const cs = colSpan(moveState.targetMin, moveState.targetMin + LOT_DURATION_MIN, hour);

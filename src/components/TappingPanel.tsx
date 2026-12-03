@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import { useBoardStore } from '../store/boardStore';
 import { useNowMin } from '../hooks/useNowMin';
+import { useLivePlanLots } from '../hooks/useLivePlanLots';
 import {
   deriveTappingGroups, withTappingStatus, applyFurnaceOverrides, nextFurnaceId,
 } from '../lib/tapping';
@@ -95,7 +96,7 @@ function TappingToken({ group, onClickFurnace }: { group: TappingGroup; onClickF
 }
 
 export default function TappingPanel() {
-  const planLots = useBoardStore((s) => s.planLots);
+  const planLots = useLivePlanLots();
   const shiftConfig = useBoardStore((s) => s.shiftConfig);
   const furnaceOverrides = useBoardStore((s) => s.furnaceOverrides);
   const setTappingFurnaceOverride = useBoardStore((s) => s.setTappingFurnaceOverride);

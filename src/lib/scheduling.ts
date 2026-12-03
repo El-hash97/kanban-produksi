@@ -2,7 +2,7 @@ import type {
   Break, DayType, LineStop, LineStopCategory, LotRequest, PlanLot, ProductCode, Range, ShiftConfig,
 } from '../domain/types';
 import { pitchSecFromTakt, LOT_DURATION_MIN } from '../domain/defaults';
-import { rangesOverlap } from './time';
+import { nowMinForShift, rangesOverlap } from './time';
 
 let idCounter = 0;
 function makeId(prefix: string): string {
@@ -137,7 +137,7 @@ export function makeBreak(
 
 export function makeLineStop(
   startMin: number,
-  endMin: number,
+  endMin: number | null,
   keterangan: string,
   counterMeasure = '',
   category: LineStopCategory = 'AV',
@@ -146,17 +146,28 @@ export function makeLineStop(
     id: makeId('ls'),
     startMin,
     endMin,
-    durationMin: Math.max(0, endMin - startMin),
+    durationMin: endMin === null ? 0 : Math.max(0, endMin - startMin),
     keterangan,
     counterMeasure,
     category,
   };
 }
 
+/** The stop that is still running (STOP pressed, JALAN not yet), if any. */
+export function openLineStop(lineStops: LineStop[]): LineStop | undefined {
+  return lineStops.find((s) => s.endMin === null);
+}
+
+/** End minute of a stop; a running one ends "now" (never before it began). */
+export function stopEndMin(stop: LineStop, nowMin: number): number {
+  return stop.endMin ?? Math.max(stop.startMin, nowMin);
+}
+
 function blocksFor(shift: ShiftConfig, lineStops: LineStop[]): Range[] {
+  const nowMin = nowMinForShift(shift);
   return [
     ...shift.breaks.map((b) => ({ startMin: b.startMin, endMin: b.endMin })),
-    ...lineStops.map((s) => ({ startMin: s.startMin, endMin: s.endMin })),
+    ...lineStops.map((s) => ({ startMin: s.startMin, endMin: stopEndMin(s, nowMin) })),
   ];
 }
 

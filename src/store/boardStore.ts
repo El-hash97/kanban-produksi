@@ -8,7 +8,7 @@ import {
   buildShiftConfig, DEFAULT_PRODUCTS, DEFAULT_SHIFT, ensureDandori, migrateShift,
 } from '../domain/defaults';
 import {
-  applyLineStops, autoPlaceLots, effectiveShift, makeBreak, makeLineStop, reflowFrom,
+  applyLineStops, autoPlaceLots, effectiveShift, makeBreak, makeLineStop, openLineStop, reflowFrom,
   renumberByProduct,
 } from '../lib/scheduling';
 import { nowMinForShift, todayDayType } from '../lib/time';
@@ -63,7 +63,7 @@ interface BoardState extends PersistedBoardState {
   removeLotsByIds: (lotIds: string[]) => void;
   setLotStart: (lotId: string, newStartMin: number) => void;
   addLineStop: (
-    startMin: number, endMin: number, keterangan: string,
+    startMin: number, endMin: number | null, keterangan: string,
     counterMeasure?: string, category?: LineStopCategory,
   ) => void;
   updateLineStop: (
@@ -71,6 +71,10 @@ interface BoardState extends PersistedBoardState {
     counterMeasure?: string, category?: LineStopCategory,
   ) => void;
   removeLineStop: (id: string) => void;
+  /** STOP: open a running line stop from the current minute (no-op if one is already running). */
+  startLineStop: () => void;
+  /** JALAN: close the running line stop at the current minute; returns its id (null if none was running). */
+  endLineStop: () => string | null;
   addBreak: (day: DayType, label: string, startMin: number, endMin: number) => void;
   updateBreak: (id: string, startMin: number, endMin: number) => void;
   removeBreak: (id: string) => void;
@@ -227,6 +231,31 @@ export const useBoardStore = create<BoardState>()(
           lineStops: nextStops,
           planLots: applyLineStops(planLots, effectiveShift(shiftConfig, activeDay), nextStops),
         });
+      },
+
+      startLineStop: () => {
+        const { shiftConfig, lineStops, addLineStop } = get();
+        if (openLineStop(lineStops)) return;
+        addLineStop(nowMinForShift(shiftConfig), null, '');
+      },
+
+      endLineStop: () => {
+        const {
+          shiftConfig, planLots, lineStops, activeDay,
+        } = get();
+        const open = openLineStop(lineStops);
+        if (!open) return null;
+        // At least 1 minute, so a stop pressed and released inside the same
+        // minute still leaves a visible record on the minute grid.
+        const endMin = Math.max(open.startMin + 1, nowMinForShift(shiftConfig));
+        const nextStops = lineStops.map((s) => (
+          s.id === open.id ? { ...s, endMin, durationMin: endMin - s.startMin } : s
+        ));
+        set({
+          lineStops: nextStops,
+          planLots: applyLineStops(planLots, effectiveShift(shiftConfig, activeDay), nextStops),
+        });
+        return open.id;
       },
 
       addBreak: (day, label, startMin, endMin) => {

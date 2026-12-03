@@ -20,7 +20,10 @@ const TABS = [
   { key: 'tapping', label: 'URUTAN TAPPING FURNACE' },
 ] as const;
 
-type TabKey = (typeof TABS)[number]['key'];
+// Pintas ke Control Flask (aplikasi terpisah yang menggerakkan flask dari plan/line stop board ini).
+const CONTROL_FLASK_URL = 'https://control-flask.vercel.app';
+
+type TabKey =(typeof TABS)[number]['key'];
 
 export default function App() {
   useBoardSync();
@@ -66,6 +69,15 @@ export default function App() {
               {t.label}
             </button>
           ))}
+          <a
+            href={CONTROL_FLASK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Buka Control Flask: pergerakan flask mengikuti plan dan line stop Shikake"
+            className="px-3 py-1 text-xs font-bold border-r border-cyan-500/40 text-gray-400 hover:text-white"
+          >
+            CONTROL FLASK ↗
+          </a>
           <div className="ml-auto flex items-center gap-2 px-2 py-1 text-xs">
             <SyncStatusBadge />
             {lineRunning ? (
